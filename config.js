@@ -6,6 +6,6 @@
   5) Copy that user's UUID and run the INSERT statement shown in README.md.
 */
 window.VIDEO_HUB_CONFIG = {
-  SUPABASE_URL: "YOUR_SUPABASE_PROJECT_URL",
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_PUBLIC_KEY"
+  SUPABASE_URL: "https://wnqobqndkuzawbsbptjv.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_C9_N1q-_ndOiQMttLntk8g_RT9dwIa1"
 };
