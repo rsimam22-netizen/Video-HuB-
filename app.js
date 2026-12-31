@@ -1,7 +1,7 @@
 (() => {
  const cfg=window.VIDEO_HUB_CONFIG||{}, configured=cfg.SUPABASE_URL&&!cfg.SUPABASE_URL.includes("YOUR_")&&cfg.SUPABASE_ANON_KEY&&!cfg.SUPABASE_ANON_KEY.includes("YOUR_");
  const db=configured&&window.supabase?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY):null, $=id=>document.getElementById(id);
- let videos=[],categories=[],ads=[],activeCategory="all",slideIndex=0,slideTimer=null,editingPost=null;
+ let videos=[],categories=[],ads=[],activeCategory="all",slideIndex=0,slideTimer=null,editingPost=null,popunderTimer=null,popunderBusy=false;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const toast=msg=>{$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2400);};
  const notice=(id,msg)=>{$(id).textContent=msg;};
@@ -50,12 +50,13 @@
    frame.style.cssText="display:block;width:100%;height:250px;min-height:90px;margin:0;padding:0;border:0!important;background:transparent;overflow:hidden";
    // Run the administrator-supplied ad snippet in its own document. Do not sandbox
    // it: many legitimate ad networks need their scripts, popups and nested frames.
-   const doc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0!important;padding:0!important;width:100%;min-height:0;background:transparent!important;overflow:hidden}body{display:block}*{box-sizing:border-box;max-width:100%}iframe{border:0;max-width:100%}</style></head><body>'+ad.ad_code+'</body></html>';
+   const doc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0!important;padding:0!important;width:100%;min-height:0;background:transparent!important;overflow:hidden}body{display:block}*{box-sizing:border-box;max-width:100%}iframe{border:0;max-width:100%}</style></head><body>'+ad.ad_code+'<script>(function(){function h(){var n=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight,0);parent.postMessage({type:"vh-ad-height",height:Math.min(Math.max(n,1),600)},"*")}new ResizeObserver(h).observe(document.documentElement);window.addEventListener("load",h);setTimeout(h,300);setTimeout(h,1200);setTimeout(h,3000)})();<\/script></body></html>';
    frame.srcdoc=doc;
    box.style.cssText="display:block;width:100%;max-width:100%;min-height:0;margin:0;padding:0;border:0!important;background:transparent!important;overflow:hidden";
    box.appendChild(frame);
   });
  }
+ window.addEventListener("message",e=>{if(!e.data||e.data.type!=="vh-ad-height")return;document.querySelectorAll(".ad-code-frame iframe").forEach(frame=>{if(frame.contentWindow===e.source){const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.min(Math.max(h,1),600)+"px";}});});
  function renderAds(){
   const active=ads.filter(a=>a.active===true||a.active===1||a.active==="true");
   const renderSlot=(id,placement,cls)=>{
@@ -63,14 +64,41 @@
    const items=active.filter(a=>a.placement===placement&&(String(a.ad_code||"").trim()||a.destination_url));
    slot.innerHTML=items.map(a=>adMarkup(a,cls)).filter(Boolean).join("");
    slot.hidden=!items.length;
-   slot.style.cssText=items.length?"display:block;width:100%;height:auto;min-height:0;margin:18px 0;padding:0;border:0!important;background:transparent!important;":"display:none;border:0;background:transparent";
+   slot.style.cssText=items.length?"display:block;width:100%;height:auto;min-height:0;margin:8px 0;padding:0;border:0!important;background:transparent!important;":"display:none;border:0;background:transparent";
    mountAdFrames(slot);
   };
   renderSlot("headerAdArea","header","ad-chip");
   renderSlot("bannerAdArea","banner","ad-banner");
   renderSlot("footerAds","footer","footer-ad-link");
-  renderSlot("socialAds","social","social-ad-link");
+  // Social placements appear as a compact notification directly below the header.
+  const social=active.filter(a=>a.placement==="social"&&(String(a.ad_code||"").trim()||a.destination_url));
+  const notice=$("socialNotice"),content=$("socialNoticeContent");
+  if(notice&&content){
+   content.innerHTML=social.map(a=>adMarkup(a,"social-ad-link")).join("");
+   notice.hidden=!social.length;notice.classList.toggle("has-ad",!!social.length);
+   mountAdFrames(content);
+  }
+  // Popunder is a timed in-page sponsored layer. Browsers commonly block
+  // automatic new tabs, so this keeps the ad visible without opening tabs.
+  setupPopunder(active.filter(a=>a.placement==="popunder"));
  }
+ function setupPopunder(items){
+  clearInterval(popunderTimer);popunderTimer=null;
+  if(!items.length)return;
+  let index=0;
+  const show=()=>{
+   if(document.hidden||popunderBusy||!$("popupAdModal").hidden||!$("playerModal").hidden||!$("adminModal").hidden)return;
+   const ad=items[index%items.length];index++;
+   $("popupAdLabel").textContent=ad.label||"Sponsored";
+   $("popupAdLink").hidden=!!ad.ad_code;$("popupAdLink").href=ad.destination_url||"#";
+   const content=$("popupAdContent");content.innerHTML="";
+   if(ad.ad_code){const holder=document.createElement("div");holder.className="ad-code-frame";holder.dataset.adId=ad.id;content.appendChild(holder);mountAdFrames(content);}
+   $("popupAdModal").hidden=false;popunderBusy=true;
+  };
+  popunderTimer=setInterval(show,10000);
+  // First display after ten seconds, not immediately on page load.
+ }
+ $("socialNoticeClose").onclick=()=>{$("socialNotice").hidden=true;};
  function renderSocialShares(){const page=encodeURIComponent(location.href),title=encodeURIComponent(document.title);$("shareTelegram").href=`https://t.me/share/url?url=${page}&text=${title}`;$("shareFacebook").href=`https://www.facebook.com/sharer/sharer.php?u=${page}`;$("shareTwitter").href=`https://twitter.com/intent/tweet?url=${page}&text=${title}`;}
  function openPlayer(id){
   const v=videos.find(x=>String(x.id)===String(id));if(!v)return;const url=v.video_url,yt=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/);
@@ -78,7 +106,7 @@
   $("playerCaption").textContent=[v.title,v.duration].filter(Boolean).join(" · ");$("playerModal").hidden=false;$("playerModal").classList.add("is-fullscreen");if($("playerModal").requestFullscreen){$("playerModal").requestFullscreen().catch(()=>{});}
   const popup=ads.find(a=>a.placement==="popup"&&a.active!==false);if(popup){$("popupAdLabel").textContent=popup.label||"Sponsored";$("popupAdLink").hidden=!!popup.ad_code;$("popupAdLink").href=popup.destination_url||"#";$("popupAdContent").innerHTML="";if(popup.ad_code){const holder=document.createElement("div");holder.className="ad-code-frame";holder.dataset.adId=popup.id;$("popupAdContent").appendChild(holder);mountAdFrames($("popupAdContent"));}$("popupAdModal").hidden=false;}
  }
- function closeModal(id){$(id).hidden=true;if(id==="popupAdModal")$("popupAdContent").innerHTML="";if(id==="playerModal"){$("playerContent").innerHTML="";$("playerModal").classList.remove("is-fullscreen");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
+ function closeModal(id){$(id).hidden=true;if(id==="popupAdModal"){$("popupAdContent").innerHTML="";popunderBusy=false;}if(id==="playerModal"){$("playerContent").innerHTML="";$("playerModal").classList.remove("is-fullscreen");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
  ["playerModal","adminModal","popupAdModal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  $("searchToggle").onclick=()=>{$("searchWrap").classList.toggle("open");if($("searchWrap").classList.contains("open"))$("searchInput").focus();else{$("searchInput").value="";renderVideos();}};
