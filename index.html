@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#100b16">
+  <title>Video HuB — Discover videos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">V</span><span>Video <b>HuB</b></span></a>
+    <div class="head-actions">
+      <button class="icon-btn" id="searchToggle" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 5 5"></path></svg></button>
+      <div class="search-wrap" id="searchWrap"><input id="searchInput" type="search" placeholder="Search videos, tags, country..."></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="featured-section" id="featuredSection">
+      <div class="section-kicker"><span></span> POPULAR NOW</div>
+      <div class="featured" id="featured">
+        <div class="featured-placeholder"><div class="skeleton"></div><p>Popular videos will appear here</p></div>
+      </div>
+      <div class="slider-controls"><div class="slider-dots" id="sliderDots"></div><div class="slider-arrows"><button id="prevSlide" aria-label="Previous">‹</button><button id="nextSlide" aria-label="Next">›</button></div></div>
+    </section>
+
+    <section class="ad-area" id="topAdArea" hidden><div class="ad-label">ADVERTISEMENT</div><a id="topAdLink" class="ad-banner" target="_blank" rel="noopener"><span id="topAdText">Advertisement</span></a></section>
+
+    <section class="library">
+      <div class="library-heading"><div><div class="section-kicker"><span></span> THE COLLECTION</div><h1>Explore <em>videos</em></h1></div><span class="result-count" id="resultCount"></span></div>
+      <nav class="category-bar" id="categoryBar"><button class="category active" data-category="all">All videos</button></nav>
+      <div class="video-grid" id="videoGrid"></div>
+      <div class="empty-state" id="emptyState" hidden><div class="empty-icon">✦</div><h3>No videos found</h3><p>Try another search or category.</p></div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>© <span id="year"></span> Video HuB</span><button class="admin-trigger" id="adminTrigger" aria-label="Admin login" title="Admin"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 21v-2a7 7 0 0 1 14 0v2"></path></svg></button></footer>
+
+  <div class="modal-backdrop" id="playerModal" hidden><div class="player-dialog"><button class="close-btn" data-close="playerModal">×</button><div id="playerContent" class="player-content"></div><div class="player-caption" id="playerCaption"></div></div></div>
+
+  <div class="modal-backdrop" id="adminModal" hidden>
+    <section class="admin-dialog">
+      <button class="close-btn" data-close="adminModal">×</button>
+      <div id="loginPanel" class="login-panel"><div class="section-kicker"><span></span> PRIVATE AREA</div><h2>Admin <em>access</em></h2><p class="muted">Sign in to manage Video HuB.</p><form id="loginForm"><label>Email<input id="loginEmail" type="email" autocomplete="username" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><button class="primary-btn" type="submit">Sign in</button><p class="form-message" id="loginMessage"></p></form></div>
+      <div id="dashboard" hidden>
+        <div class="admin-heading"><div><div class="section-kicker"><span></span> CONTROL CENTER</div><h2>Dashboard</h2></div><button id="logoutBtn" class="outline-btn">Sign out</button></div>
+        <div class="admin-tabs"><button class="tab active" data-tab="posts">Videos</button><button class="tab" data-tab="categories">Categories</button><button class="tab" data-tab="ads">Ads</button></div>
+        <section class="admin-pane" id="postsPane">
+          <div class="pane-heading"><h3>Manage videos</h3><button id="newPostBtn" class="primary-btn small">＋ New video</button></div>
+          <form id="postForm" class="editor-form" hidden>
+            <input type="hidden" id="postId">
+            <h3 id="postFormTitle">New video</h3>
+            <label>Video URL *<input id="videoUrl" type="url" placeholder="https://..." required></label>
+            <label>Thumbnail image URL *<input id="thumbUrl" type="url" placeholder="https://..." required></label>
+            <div class="form-grid"><label>Title (optional)<input id="postTitle" maxlength="150" placeholder="Video title"></label><label>Country (optional)<input id="postCountry" placeholder="Bangladesh"></label></div>
+            <label>Tags (optional)<input id="postTags" placeholder="music, travel, short"></label>
+            <label>Category (optional)<select id="postCategory"><option value="">No category</option></select></label>
+            <label class="check-line"><input id="postPopular" type="checkbox"> Show in popular slideshow</label>
+            <div class="form-actions"><button type="submit" class="primary-btn">Save video</button><button type="button" id="cancelPost" class="outline-btn">Cancel</button></div><p class="form-message" id="postMessage"></p>
+          </form>
+          <div id="adminPostList" class="admin-list"></div>
+        </section>
+        <section class="admin-pane" id="categoriesPane" hidden><div class="pane-heading"><h3>Categories</h3></div><form id="categoryForm" class="inline-form"><input id="categoryName" placeholder="New category name" required><button class="primary-btn small">Add</button></form><div id="adminCategoryList" class="admin-list"></div></section>
+        <section class="admin-pane" id="adsPane" hidden><div class="pane-heading"><h3>Advertisement links</h3></div><form id="adForm" class="editor-form"><label>Ad label<input id="adLabel" placeholder="Header advertisement" required></label><label>Destination URL<input id="adUrl" type="url" placeholder="https://..." required></label><label>Placement<select id="adPlacement"><option value="top">Top banner</option><option value="popup">Popup on video open</option></select></label><label class="check-line"><input id="adActive" type="checkbox" checked> Active</label><button class="primary-btn">Save advertisement</button><p class="form-message" id="adMessage"></p></form><div id="adminAdList" class="admin-list"></div></section>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="config.js"></script><script src="app.js"></script>
+</body>
+</html>
