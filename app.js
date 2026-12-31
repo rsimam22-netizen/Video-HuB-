@@ -17,7 +17,7 @@
  function renderSlides(){
   const list=popular(),root=$("featured");if(!list.length){root.innerHTML='<div class="featured-placeholder">Popular videos will appear here</div>';$("sliderDots").innerHTML="";return;}
   if(slideIndex>=list.length)slideIndex=0;
-  root.innerHTML=list.map((v,i)=>`<article class="feature-slide ${i===slideIndex?"active":""}"><img class="feature-image" src="${esc(v.thumbnail_url)}" alt=""><button class="feature-play" data-play="${esc(v.id)}" aria-label="Play video">▶</button><div class="feature-copy"><div class="feature-tag">${esc(v.category_name||v.country||"POPULAR VIDEO")}</div><h2>${esc(v.title||"Video")}</h2><div class="feature-sub">${esc(v.duration||"")}</div></div></article>`).join("");
+  root.innerHTML=list.map((v,i)=>`<article class="feature-slide ${i===slideIndex?"active":""}"><img class="feature-image" src="${esc(v.thumbnail_url)}" alt="" onerror="this.onerror=null;this.src='https://placehold.co/1200x700/21162a/f8f3fa?text=Video+HuB'"><button class="feature-play" data-play="${esc(v.id)}" aria-label="Play video">▶</button><div class="feature-copy"><div class="feature-tag">${esc(v.category_name||v.country||"POPULAR VIDEO")}</div><h2>${esc(v.title||"Video")}</h2><div class="feature-sub">${esc(v.duration||"")}</div></div></article>`).join("");
   $("sliderDots").innerHTML=list.map((_,i)=>`<button class="${i===slideIndex?"active":""}" data-slide="${i}" aria-label="Slide ${i+1}"></button>`).join("");
   root.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>openPlayer(b.dataset.play));$("sliderDots").querySelectorAll("[data-slide]").forEach(b=>b.onclick=()=>{slideIndex=+b.dataset.slide;renderSlides();resetTimer();});
  }
@@ -30,24 +30,30 @@
  function renderVideos(){
   const q=$("searchInput").value.trim().toLowerCase(),list=videos.filter(v=>(activeCategory==="all"||v.category_id===activeCategory)&&(!q||[v.title,v.country,(v.tags||[]).join(" "),v.category_name].join(" ").toLowerCase().includes(q)));
   $("resultCount").textContent=`${list.length} videos`;$("emptyState").hidden=!!list.length;
-  $("videoGrid").innerHTML=list.map(v=>`<article class="video-card" data-card="${esc(v.id)}"><div class="thumb-wrap"><img loading="lazy" src="${esc(v.thumbnail_url)}" alt="${esc(v.title||"Video thumbnail")}" onerror="this.src='https://placehold.co/600x400/24172b/ffffff?text=Video'"><span class="thumb-play">▶</span>${v.duration?`<span class="duration-badge">${esc(v.duration)}</span>`:""}</div><div class="video-meta"><h3>${esc(v.title||"Video")}</h3><p>${esc([v.category_name,v.country].filter(Boolean).join(" · ")||"Video")}</p></div></article>`).join("");
+  $("videoGrid").innerHTML=list.map(v=>`<article class="video-card" data-card="${esc(v.id)}"><div class="thumb-wrap"><img loading="lazy" src="${esc(v.thumbnail_url)}" alt="${esc(v.title||"Video thumbnail")}" onerror="this.onerror=null;this.src='https://placehold.co/900x600/24172b/ffffff?text=Video+HuB'"><span class="thumb-play">▶</span>${v.duration?`<span class="duration-badge">${esc(v.duration)}</span>`:""}</div><div class="video-meta"><h3>${esc(v.title||"Video")}</h3><p>${esc([v.category_name,v.country].filter(Boolean).join(" · ")||"Video")}</p></div></article>`).join("");
   $("videoGrid").querySelectorAll("[data-card]").forEach(el=>el.onclick=()=>openPlayer(el.dataset.card));
  }
+ function adMarkup(a,cls){
+  if(a.ad_code&&a.ad_code.trim()) return `<div class="${cls} ad-code-frame"><iframe title="${esc(a.label||"Advertisement")}" sandbox="allow-scripts allow-popups allow-forms" loading="lazy" srcdoc="${esc(a.ad_code)}"></iframe></div>`;
+  if(a.destination_url) return `<a class="${cls}" href="${esc(a.destination_url)}" target="_blank" rel="noopener">${esc(a.label||"Advertisement")}</a>`;
+  return "";
+ }
  function renderAds(){
-  const active=ads.filter(a=>a.active!==false), renderSlot=(id,placement,cls)=>{const slot=$(id),items=active.filter(a=>a.placement===placement);slot.hidden=!items.length;slot.innerHTML=items.map(a=>`<a class="${cls}" href="${esc(a.destination_url)}" target="_blank" rel="noopener">${esc(a.label||"Advertisement")}</a>`).join("");};
+  const active=ads.filter(a=>a.active!==false), renderSlot=(id,placement,cls)=>{const slot=$(id),items=active.filter(a=>a.placement===placement);slot.hidden=!items.length;slot.innerHTML=items.map(a=>adMarkup(a,cls)).join("");};
   renderSlot("headerAdArea","header","ad-chip");renderSlot("bannerAdArea","banner","ad-banner");renderSlot("footerAds","footer","footer-ad-link");renderSlot("socialAds","social","social-ad-link");
  }
+ function renderSocialShares(){const page=encodeURIComponent(location.href),title=encodeURIComponent(document.title);$("shareTelegram").href=`https://t.me/share/url?url=${page}&text=${title}`;$("shareFacebook").href=`https://www.facebook.com/sharer/sharer.php?u=${page}`;$("shareTwitter").href=`https://twitter.com/intent/tweet?url=${page}&text=${title}`;}
  function openPlayer(id){
   const v=videos.find(x=>String(x.id)===String(id));if(!v)return;const url=v.video_url,yt=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/);
   $("playerContent").innerHTML=yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`:/\.(mp4|webm|ogg)(\?|$)/i.test(url)?`<video controls autoplay playsinline src="${esc(url)}"></video>`:`<iframe src="${esc(url)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
-  $("playerCaption").textContent=[v.title,v.duration].filter(Boolean).join(" · ");$("playerModal").hidden=false;
+  $("playerCaption").textContent=[v.title,v.duration].filter(Boolean).join(" · ");$("playerModal").hidden=false;$("playerModal").classList.add("is-fullscreen");if($("playerModal").requestFullscreen){$("playerModal").requestFullscreen().catch(()=>{});}
   const popup=ads.find(a=>a.placement==="popup"&&a.active!==false);if(popup){$("popupAdLabel").textContent=popup.label||"Sponsored";$("popupAdLink").href=popup.destination_url;$("popupAdModal").hidden=false;}
  }
- function closeModal(id){$(id).hidden=true;if(id==="playerModal")$("playerContent").innerHTML="";}
+ function closeModal(id){$(id).hidden=true;if(id==="playerModal"){$("playerContent").innerHTML="";$("playerModal").classList.remove("is-fullscreen");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}}
  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
  ["playerModal","adminModal","popupAdModal"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
  $("searchToggle").onclick=()=>{$("searchWrap").classList.toggle("open");if($("searchWrap").classList.contains("open"))$("searchInput").focus();else{$("searchInput").value="";renderVideos();}};
- $("searchInput").oninput=renderVideos;$("prevSlide").onclick=()=>{const n=popular().length;if(n){slideIndex=(slideIndex-1+n)%n;renderSlides();resetTimer();}};$("nextSlide").onclick=()=>{const n=popular().length;if(n){slideIndex=(slideIndex+1)%n;renderSlides();resetTimer();}};$("year").textContent=new Date().getFullYear();
+ $("searchInput").oninput=renderVideos;$("thumbUrl").addEventListener("input",()=>{const u=$("thumbUrl").value.trim(),img=$("thumbPreview");img.hidden=!u;img.src=u;img.onerror=()=>{img.hidden=true;};});$("prevSlide").onclick=()=>{const n=popular().length;if(n){slideIndex=(slideIndex-1+n)%n;renderSlides();resetTimer();}};$("nextSlide").onclick=()=>{const n=popular().length;if(n){slideIndex=(slideIndex+1)%n;renderSlides();resetTimer();}};$("year").textContent=new Date().getFullYear();
  $("adminTrigger").onclick=()=>{$("adminModal").hidden=false;if(!db)notice("loginMessage","Supabase is not configured. Check config.js.");};
  async function showSession(){if(!db)return;const {data}=await db.auth.getSession();setAdmin(!!data.session);}
  function setAdmin(on){$("loginPanel").hidden=on;$("dashboard").hidden=!on;if(on)renderAdminLists();}
@@ -66,11 +72,11 @@
  async function deletePost(id){if(!confirm("Delete this video?"))return;const {error}=await db.from("videos").delete().eq("id",id);if(error)toast(error.message);else{await loadData();toast("Video deleted");}}
  $("categoryForm").onsubmit=async e=>{e.preventDefault();if(!db)return;const {error}=await db.from("categories").insert({name:$("categoryName").value.trim()});if(error)toast(error.message);else{$("categoryName").value="";await loadData();toast("Category added");}};
  async function deleteCategory(id){if(!confirm("Delete this category?"))return;const {error}=await db.from("categories").delete().eq("id",id);if(error)toast(error.message);else{await loadData();toast("Category deleted");}}
- $("adForm").onsubmit=async e=>{e.preventDefault();if(!db)return;const id=$("adId").value,payload={label:$("adLabel").value.trim(),destination_url:$("adUrl").value.trim(),placement:$("adPlacement").value,active:$("adActive").checked};const res=id?await db.from("ads").update(payload).eq("id",id):await db.from("ads").insert(payload);if(res.error){notice("adMessage",res.error.message);return;}clearAdForm();await loadData();toast("Advertisement saved");};
- function editAd(id){const a=ads.find(x=>String(x.id)===String(id));if(!a)return;$("adId").value=id;$("adLabel").value=a.label;$("adUrl").value=a.destination_url;$("adPlacement").value=a.placement;$("adActive").checked=a.active;}
+ $("adForm").onsubmit=async e=>{e.preventDefault();if(!db)return;const id=$("adId").value,payload={label:$("adLabel").value.trim(),destination_url:$("adUrl").value.trim()||null,ad_code:$("adCode").value.trim()||null,placement:$("adPlacement").value,active:$("adActive").checked};const res=id?await db.from("ads").update(payload).eq("id",id):await db.from("ads").insert(payload);if(res.error){notice("adMessage",res.error.message);return;}clearAdForm();await loadData();toast("Advertisement saved");};
+ function editAd(id){const a=ads.find(x=>String(x.id)===String(id));if(!a)return;$("adId").value=id;$("adLabel").value=a.label;$("adUrl").value=a.destination_url||"";$("adCode").value=a.ad_code||"";$("adPlacement").value=a.placement;$("adActive").checked=a.active;}
  function clearAdForm(){$("adForm").reset();$("adId").value="";$("adActive").checked=true;notice("adMessage","");}
  $("cancelAd").onclick=clearAdForm;
  async function deleteAd(id){if(!confirm("Delete this advertisement?"))return;const {error}=await db.from("ads").delete().eq("id",id);if(error)toast(error.message);else{await loadData();toast("Advertisement deleted");}}
  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["posts","categories","ads"].forEach(t=>$(t+"Pane").hidden=t!==b.dataset.tab);});
- loadData().then(resetTimer);showSession();
+ loadData().then(resetTimer);renderSocialShares();showSession();
 })();
