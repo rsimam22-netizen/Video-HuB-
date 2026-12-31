@@ -42,3 +42,16 @@
 .thumb-preview-wrap img{width:130px;height:74px;object-fit:cover}
 #adsPane textarea{width:100%;min-height:130px;resize:vertical;background:#100b16;border:0;color:white;padding:12px;font:12px/1.5 monospace;border-radius:0}
 @media(max-width:620px){.featured-section,.library,.ad-area{width:100%;padding-left:16px;padding-right:16px}.featured{height:clamp(330px,105vw,520px)}.video-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}.thumb-wrap{aspect-ratio:4/3}.player-dialog{height:100dvh}.player-content{height:calc(100dvh - 48px)}.footer-main{width:100%}}
+/* Ad slots: no decorative empty boxes; embed fills available width. */
+.ad-area:empty,.ad-area[hidden]{display:none!important}
+.ad-area{height:auto;min-height:0;margin:18px 0 28px;padding-left:0;padding-right:0;border:0!important;background:transparent!important}
+.ad-chip,.ad-banner{display:block;width:100%;height:auto;min-height:0;padding:0;margin:0;border:0!important;border-radius:0!important;background:transparent!important;overflow:visible;color:inherit}
+.ad-code-frame{display:block;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0!important;background:transparent!important;overflow:hidden}
+.ad-code-frame iframe{display:block;width:100%;height:250px;min-height:90px;border:0!important;background:transparent}
+.footer-ads .ad-code-frame,.social-ads .ad-code-frame{width:min(100%,728px)}
+.footer-ads .ad-code-frame iframe,.social-ads .ad-code-frame iframe{height:100px}
+.thumb-wrap img,.feature-image{background:#21162a}
+.thumb-preview-wrap{flex-wrap:wrap}
+#thumbFile{padding:8px!important}
+.popup-ad-content{width:100%;max-width:100%;overflow:hidden}
+.popup-ad-content .ad-code-frame iframe{height:250px}
